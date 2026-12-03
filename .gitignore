@@ -1,0 +1,11 @@
+# Personal health data: NEVER commit
+data/
+*.mp4
+*.mov
+*.csv
+*.sqlite
+
+.venv/
+__pycache__/
+models/
+.DS_Store
