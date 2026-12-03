@@ -15,7 +15,8 @@ tics (window features centred on the candidate). FACE ONLY since 2026-12-03: nec
 the score always comes from the real sessions. Compares gradient boosting with a simpler logistic regression,
 with and without the simulated tics.
 
-    .venv/bin/python modelo.py
+    .venv/bin/python modelo.py            # full comparison
+    .venv/bin/python modelo.py --curva    # learning curve: does more data help?
 """
 import csv
 from pathlib import Path
@@ -142,7 +143,24 @@ def forma(t, X, ev):
     return np.array(feats)
 
 
+CACHE_VERSION = "2026-12-03b"  # change it when the features or the proposer change
+
+
 def preparar(carpeta: Path):
+    """Candidates + features + labels of a session. Cached in the session folder (it takes ~1 min per session)."""
+    cache = carpeta / "cache_modelo.npz"
+    huella = f"{CACHE_VERSION}|{(carpeta / 'etiquetas.csv').stat().st_mtime}|{(carpeta / 'features.csv').stat().st_mtime}"
+    if cache.exists():
+        z = np.load(cache, allow_pickle=False)
+        if str(z["huella"]) == huella:
+            return z["cand"], {k: z[k] for k in ("windows", "shape", "both")}, z["y"], z["cara"], z["cuello"]
+    datos = _preparar(carpeta)
+    cand, F, y, cara, cuello = datos
+    np.savez(cache, huella=huella, cand=cand, y=y, cara=cara, cuello=cuello, **F)
+    return datos
+
+
+def _preparar(carpeta: Path):
     from revisar import proponer
     t, X, _ = cargar(carpeta)
     filas = list(csv.DictReader(open(carpeta / "etiquetas.csv")))
@@ -177,8 +195,39 @@ def loso(reales, simuladas, crear, umbrales, con_sim, rasgos="shape"):
               f"precision {tp / max(tp + fp, 1):.2f} · false alarms {fp}")
 
 
+def curva(reales, crear, rasgos="windows", repeticiones=5, semilla=0):
+    """Learning curve: for each test session, train on k random OTHER real sessions (k = 1..n-1, several draws).
+    Threshold-free metrics at candidate level, pooled: ROC AUC and average precision (AP; chance = share of tics)."""
+    from sklearn.metrics import average_precision_score, roc_auc_score
+    rng = np.random.default_rng(semilla)
+    nombres = list(reales)
+    for k in range(1, len(nombres)):
+        aucs, aps = [], []
+        for _ in range(repeticiones):
+            ys, ps = [], []
+            for prueba in nombres:
+                otras = [x for x in nombres if x != prueba]
+                elegidas = rng.choice(otras, size=k, replace=False)
+                Xtr = np.vstack([reales[x][1][rasgos] for x in elegidas])
+                ytr = np.concatenate([reales[x][2] for x in elegidas])
+                Xtr, ytr = Xtr[ytr >= 0], ytr[ytr >= 0]
+                if ytr.sum() == 0:
+                    continue
+                peso = np.where(ytr == 1, (ytr == 0).sum() / ytr.sum(), 1.0)
+                m = crear()
+                m.fit(Xtr, ytr, **({"clf__sample_weight": peso} if hasattr(m, "steps") else {"sample_weight": peso}))
+                F, y = reales[prueba][1][rasgos], reales[prueba][2]
+                ys.append(y[y >= 0])
+                ps.append(m.predict_proba(F[y >= 0])[:, 1])
+            y, pr = np.concatenate(ys), np.concatenate(ps)
+            aucs.append(roc_auc_score(y, pr))
+            aps.append(average_precision_score(y, pr))
+        print(f"    trained on {k} session(s): AUC {np.mean(aucs):.2f} ± {np.std(aucs):.2f} · AP {np.mean(aps):.3f} ± {np.std(aps):.3f}")
+
+
 if __name__ == "__main__":
     import json
+    import sys
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import Pipeline
     from sklearn.preprocessing import StandardScaler
@@ -196,6 +245,13 @@ if __name__ == "__main__":
         "gradient boosting": lambda: HistGradientBoostingClassifier(max_iter=200, learning_rate=0.05, random_state=0),
         "logistic regression": lambda: Pipeline([("esc", StandardScaler()), ("clf", LogisticRegression(C=0.1, max_iter=2000))]),
     }
+    if "--curva" in sys.argv:
+        tasa = np.mean(np.concatenate([d[2][d[2] >= 0] for d in reales.values()]))
+        print(f"Learning curve (AP by chance = {tasa:.3f})")
+        for nombre, crear in modelos.items():
+            print(f"  {nombre} [windows features]:")
+            curva(reales, crear)
+        sys.exit()
     for rasgos in ("windows", "shape", "both"):
         for nombre, crear in modelos.items():
             for con_sim in (False, True):

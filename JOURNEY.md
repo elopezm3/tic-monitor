@@ -47,6 +47,8 @@ So I wrote to the researchers (Lübeck and Bar-Ilan) whose papers I based the pr
 
 **A hypothesis that sounded right and wasn't.** "A tic is brief, a smile lasts," so I engineered features for how long a movement lasts, whether both sides of the face move and whether it returns. It didn't help (26% of episodes instead of 40%). The moments the system looks at are already brief, so tics and normal expressions last about the same. Another honest negative result.
 
+**Asking the data instead of guessing.** Is it a data problem or an input problem? I ran a learning curve, training on 1, 2… 6 sessions. It rises, but slowly: the model gets better with more of my data, and it's still weak at telling a tic from any other sudden movement. I also cached the prepared data, so an experiment went from ~10 minutes to seconds. Lesson: build the tools that let you ask questions cheaply.
+
 **Where it stands (Dec 3):** the manual counts and the dashboard work, and show I'm improving. The automatic detector is still not there. The levers left are more real data, richer input (3D face landmarks), or the researchers' pretrained network.
 
 ## Lessons I'd share

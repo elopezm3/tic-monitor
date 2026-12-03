@@ -181,3 +181,18 @@
 - Higher recall with simulated tics (0.51) only comes with more false alarms (~9/min): not a real gain.
 - **Conclusion so far:** with blendshapes + ~35 episodes, neither model, nor features, nor simulated data breaks through. The levers left are **more real data** and **richer input** (the 478 3D landmarks, as the literature uses), or the researchers' pretrained network.
 - The windows features remain the default (best balance).
+
+## 2026-12-03: Learning curve: more data helps, but slowly
+- `modelo.py` now caches each session's candidates/features/labels in `data/sesiones/<s>/cache_modelo.npz` (fingerprint: `CACHE_VERSION` + mtimes of `etiquetas.csv` and `features.csv`). Preparing a session went from ~1 min to ~1 s.
+- `modelo.py --curva`: for each real test session, train on k random OTHER real sessions (5 draws), threshold-free metrics at candidate level (ROC AUC; average precision, AP, where chance = 0.026).
+
+| sessions to train | GB AUC | GB AP | LR AUC | LR AP |
+|---|---|---|---|---|
+| 1 | 0.56 | 0.040 | 0.57 | 0.042 |
+| 3 | 0.62 | 0.060 | 0.57 | 0.039 |
+| 5 | 0.60 | 0.071 | 0.61 | 0.056 |
+| 6 | **0.64** | **0.085** | 0.62 | 0.061 |
+
+- **Reading:** the curve **rises** (gradient boosting AP doubles from 1 to 6 sessions; ~3× chance), so it isn't flat: more data helps. But slowly, and with AUC ~0.6 the ranking among candidates is still weak. It can't be extrapolated reliably from 6 points.
+- **Why per-signal AUC was 0.83–0.89 but here it's ~0.6:** there the comparison was tic vs a *random* moment; here it's tic vs other *sudden movements* (the proposer's candidates), which is the hard part.
+- **Decision:** both levers. Keep labelling sessions (plus cheap "not a tic" confirmations), and test richer input (3D landmarks) now that experiments are fast.
