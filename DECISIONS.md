@@ -165,3 +165,19 @@
 - **No public pretrained tic model exists** (patient-privacy restrictions on the datasets). The user decided to write to the groups behind the key papers: Lübeck (Brügge, DFKI: nele.bruegge@dfki.de; Münchau, ISMS: alexander.muenchau@uni-luebeck.de) and Bar-Ilan (Bar-Gad: izhar.bar-gad@biu.ac.il). The drafts offer anonymised numeric data, never video; the user decides whether to keep that offer and sends them.
 - **Improvement 1, movement-shape features** (`forma()` in `modelo.py`): for 10 key signals from the mapping (mouthSmile, browOuterUp, browInnerUp, mouthUpperUp, browDown, mouthPressLeft), over the 5-s rolling median: peak · duration above half the peak · time to peak · what's left 1 s after the peak; plus L/R symmetry per pair and jaw activity. Hypothesis: a tic is brief and returns, a smile lasts. Compared against the old window features and both combined.
 - The story of the project, for publishing it, lives in `JOURNEY.md`.
+
+## 2026-12-03: Result of improvement 1 (movement-shape features): it didn't help
+- Leave-one-session-out, 35 real episodes, threshold 0.5:
+
+| features | model | simulated | found | precision | false alarms |
+|---|---|---|---|---|---|
+| windows (before) | logistic | no | 14/35 (0.40) | 0.07 | 186 |
+| **shape** | logistic | no | 9/35 (0.26) | 0.02 | 415 |
+| shape | logistic | yes | 18/35 (0.51) | 0.03 | 508 |
+| both | logistic | no | 9/35 (0.26) | 0.05 | 165 |
+| both | gradient boosting | yes | 3/35 (0.09) | 0.27 | 8 |
+
+- **The hypothesis "a tic is brief, a smile lasts" doesn't separate them here.** The candidates are already brief peaks of movement (that's what the proposer picks), so tics and non-tics have similar durations (e.g. a spot check on one session: median duration ~0.1–0.2 s for both).
+- Higher recall with simulated tics (0.51) only comes with more false alarms (~9/min): not a real gain.
+- **Conclusion so far:** with blendshapes + ~35 episodes, neither model, nor features, nor simulated data breaks through. The levers left are **more real data** and **richer input** (the 478 3D landmarks, as the literature uses), or the researchers' pretrained network.
+- The windows features remain the default (best balance).

@@ -45,7 +45,9 @@ I've had facial and neck tics all my life. I wanted objective data about them, t
 
 So I wrote to the researchers (Lübeck and Bar-Ilan) whose papers I based the project on.
 
-**Now:** engineering features from what I learned (how long a movement lasts, whether both sides of the face move, whether it returns), because a tic is brief and a smile isn't.
+**A hypothesis that sounded right and wasn't.** "A tic is brief, a smile lasts," so I engineered features for how long a movement lasts, whether both sides of the face move and whether it returns. It didn't help (26% of episodes instead of 40%). The moments the system looks at are already brief, so tics and normal expressions last about the same. Another honest negative result.
+
+**Where it stands (Dec 3):** the manual counts and the dashboard work, and show I'm improving. The automatic detector is still not there. The levers left are more real data, richer input (3D face landmarks), or the researchers' pretrained network.
 
 ## Lessons I'd share
 1. **Validate against your own ground truth**, and keep a decision log. Every number here can be traced back.
