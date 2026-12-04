@@ -49,7 +49,9 @@ So I wrote to the researchers (Lübeck and Bar-Ilan) whose papers I based the pr
 
 **Asking the data instead of guessing.** Is it a data problem or an input problem? I ran a learning curve, training on 1, 2… 6 sessions. It rises, but slowly: the model gets better with more of my data, and it's still weak at telling a tic from any other sudden movement. I also cached the prepared data, so an experiment went from ~10 minutes to seconds. Lesson: build the tools that let you ask questions cheaply.
 
-**Where it stands (Dec 3):** the manual counts and the dashboard work, and show I'm improving. The automatic detector is still not there. The levers left are more real data, richer input (3D face landmarks), or the researchers' pretrained network.
+**Going to the raw geometry.** If the 52 blendshapes were hiding the tic, the 468 3D points of the face mesh shouldn't. I aligned every frame (removing head position, size and rotation) and let PCA find the main movement patterns. Result: no clear gain (0.64 → 0.67 combined, within the noise). The answer wasn't hidden in the input. My tics simply look like my normal expressions.
+
+**Where it stands (Dec 4):** the manual counts and the dashboard work, and show I'm improving. The automatic detector is still not there. The levers left are more real data, richer input (3D face landmarks), or the researchers' pretrained network.
 
 ## Lessons I'd share
 1. **Validate against your own ground truth**, and keep a decision log. Every number here can be traced back.

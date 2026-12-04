@@ -196,3 +196,19 @@
 - **Reading:** the curve **rises** (gradient boosting AP doubles from 1 to 6 sessions; ~3× chance), so it isn't flat: more data helps. But slowly, and with AUC ~0.6 the ranking among candidates is still weak. It can't be extrapolated reliably from 6 points.
 - **Why per-signal AUC was 0.83–0.89 but here it's ~0.6:** there the comparison was tic vs a *random* moment; here it's tic vs other *sudden movements* (the proposer's candidates), which is the hard part.
 - **Decision:** both levers. Keep labelling sessions (plus cheap "not a tic" confirmations), and test richer input (3D landmarks) now that experiments are fast.
+
+## 2026-12-04: 3D face points (468-point mesh): no clear gain
+- `extraer.py --puntos` saves the 468 3D mesh points per frame (`puntos.npz`, ~90 MB per 10 min, in `data/`). Extraction for all 9 sessions: ~20 min in 3 parallel jobs.
+- `modelo.py --3d`: per-frame similarity Procrustes (removes head position, size and rotation; tested on synthetic rotated, scaled and shifted copies: error ~1e-16) → minus the 5-s moving average → PCA without labels over all sessions → the same window features over the components. Same candidates as before; only the classifier input changes.
+- Trained on the other 6 real sessions, tested on each (candidate level; AP by chance 0.026):
+
+| input | GB AUC | GB AP | LR AUC | LR AP |
+|---|---|---|---|---|
+| blendshapes (before) | 0.64 | 0.085 | 0.62 | 0.061 |
+| 3D, 20 components (89% of the movement) | 0.57 | 0.043 | 0.54 | 0.037 |
+| 3D, 50 components (97%) | 0.61 | 0.057 | – | – |
+| blendshapes + 3D (20) | **0.67** | **0.087** | 0.65 | 0.065 |
+| blendshapes + 3D (50) | 0.64 | 0.081 | – | – |
+
+- **Reading:** 3D on its own is worse than the blendshapes. Combined there is a small gain (0.64 → 0.67), which is probably within the noise with 35 episodes. The blendshapes were not hiding the answer: whether summarised or raw, my facial tics look like my normal expressions to these models.
+- **Conclusion of the model work so far (Nov 23 – Dec 4):** inputs (blendshapes, shape, 3D), models (GB, LR), simulated data and episode scoring have all been tried. The only lever with evidence of progress is **more real labelled data** (learning curve). The manual counts + dashboard are the reliable measurement in the meantime.

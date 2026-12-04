@@ -17,6 +17,7 @@ with and without the simulated tics.
 
     .venv/bin/python modelo.py            # full comparison
     .venv/bin/python modelo.py --curva    # learning curve: does more data help?
+    .venv/bin/python modelo.py --3d       # 3D face points (extraer.py --puntos) vs blendshapes
 """
 import csv
 from pathlib import Path
@@ -42,7 +43,7 @@ def cargar(carpeta: Path):
     return t, X, marcas
 
 
-def ventanas(t, X, inicios=None):
+def ventanas(t, X, inicios=None, habla_col=SENALES.index("jawOpen")):
     if inicios is None:
         inicios = np.arange(PREVIO, t[-1] - VENTANA, PASO)
     feats = []
@@ -58,7 +59,7 @@ def ventanas(t, X, inicios=None):
         rango = np.maximum(sube, baja)
         rapidez = np.abs(np.diff(x, axis=0)).max(0)
         vuelve = np.abs(x[-1] - x[0]) / (rango + 1e-3)
-        habla = np.std(X[w][:, SENALES.index("jawOpen")])
+        habla = np.std(X[w][:, habla_col]) if habla_col is not None else 0.0
         feats.append(np.concatenate([sube, baja, rapidez, vuelve, [habla]]))
     return inicios, np.array(feats)
 
@@ -195,13 +196,55 @@ def loso(reales, simuladas, crear, umbrales, con_sim, rasgos="shape"):
               f"precision {tp / max(tp + fp, 1):.2f} · false alarms {fp}")
 
 
-def curva(reales, crear, rasgos="windows", repeticiones=5, semilla=0):
+def alinear(P, ref):
+    """Similarity Procrustes per frame: removes head position, size and rotation; what's left is the expression."""
+    A = P - P.mean(1, keepdims=True)
+    A /= np.linalg.norm(A, axis=(1, 2), keepdims=True)
+    R0 = ref - ref.mean(0)
+    R0 /= np.linalg.norm(R0)
+    U, _, Vt = np.linalg.svd(np.einsum("nki,kj->nij", A, R0))
+    d = np.sign(np.linalg.det(U @ Vt))  # no reflections
+    U[:, :, -1] *= d[:, None]
+    return A @ (U @ Vt)
+
+
+def movimiento_3d(carpeta: Path):
+    """Aligned 3D points minus their 5-s moving average (removes the resting face and slow drift). → t, (n, 1404)."""
+    z = np.load(carpeta / "puntos.npz")
+    t, P = z["t"], z["puntos"].astype(np.float64)
+    ref = P[len(P) // 2]
+    for _ in range(2):
+        A = alinear(P, ref)
+        ref = A.mean(0)
+    V = A.reshape(len(A), -1)
+    c = np.cumsum(np.pad(V, ((76, 75), (0, 0)), mode="edge"), axis=0)
+    media = (c[150:] - c[:-150]) / 150
+    return t, V - media[: len(V)]
+
+
+def rasgos_3d(reales, simuladas, componentes=20):
+    """Adds "3d" (window features over the top PCA components of the 3D movement) and "bs+3d" to each session.
+    PCA is fitted on all sessions without labels (unsupervised)."""
+    from sklearn.decomposition import PCA
+    todas = {**reales, **simuladas}
+    mov = {s: movimiento_3d(DATOS / s) for s in todas}
+    pca = PCA(componentes, random_state=0).fit(np.vstack([d[1][::10] for d in mov.values()]))
+    print(f"3D: PCA of {mov[next(iter(mov))][1].shape[1]} coordinates → {componentes} components "
+          f"({pca.explained_variance_ratio_.sum():.0%} of the movement)")
+    for s, d in todas.items():
+        t, D = mov[s]
+        _, G = ventanas(t, pca.transform(D), d[0], habla_col=None)
+        d[1]["3d"] = G
+        d[1]["bs+3d"] = np.hstack([d[1]["windows"], G])
+
+
+def curva(reales, crear, rasgos="windows", repeticiones=5, semilla=0, ks=None):
     """Learning curve: for each test session, train on k random OTHER real sessions (k = 1..n-1, several draws).
     Threshold-free metrics at candidate level, pooled: ROC AUC and average precision (AP; chance = share of tics)."""
     from sklearn.metrics import average_precision_score, roc_auc_score
     rng = np.random.default_rng(semilla)
     nombres = list(reales)
-    for k in range(1, len(nombres)):
+    for k in ks or range(1, len(nombres)):
         aucs, aps = [], []
         for _ in range(repeticiones):
             ys, ps = [], []
@@ -245,6 +288,15 @@ if __name__ == "__main__":
         "gradient boosting": lambda: HistGradientBoostingClassifier(max_iter=200, learning_rate=0.05, random_state=0),
         "logistic regression": lambda: Pipeline([("esc", StandardScaler()), ("clf", LogisticRegression(C=0.1, max_iter=2000))]),
     }
+    if "--3d" in sys.argv:
+        rasgos_3d(reales, simuladas)
+        tasa = np.mean(np.concatenate([d[2][d[2] >= 0] for d in reales.values()]))
+        print(f"Trained on the other 6 real sessions, tested on each (AP by chance = {tasa:.3f})")
+        for rasgos in ("windows", "3d", "bs+3d"):
+            for nombre, crear in modelos.items():
+                print(f"  [{rasgos}] {nombre}:")
+                curva(reales, crear, rasgos, repeticiones=1, ks=[len(reales) - 1])
+        sys.exit()
     if "--curva" in sys.argv:
         tasa = np.mean(np.concatenate([d[2][d[2] >= 0] for d in reales.values()]))
         print(f"Learning curve (AP by chance = {tasa:.3f})")

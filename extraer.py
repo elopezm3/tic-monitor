@@ -2,6 +2,7 @@
 and the head pose (yaw = turn, pitch = nod, roll = tilt) for neck tics. Result: features.csv in the session folder.
 
     .venv/bin/python extraer.py data/sesiones/2026-11-23_12-30
+    .venv/bin/python extraer.py --puntos data/sesiones/<s1> <s2> ...   # 468 3D points per frame → puntos.npz
 """
 import csv
 import math
@@ -57,5 +58,37 @@ def extraer(carpeta: Path) -> Path:
     return salida
 
 
+def extraer_puntos(carpeta: Path) -> Path:
+    """The 468 3D face-mesh points per frame (pixels; z on the x scale), for frames with a face → puntos.npz.
+    Richer than the 52 blendshapes (it's what the tic-detection papers use). Alignment happens later, in modelo.py."""
+    import numpy as np
+    tiempos = [float(r["t"]) for r in csv.DictReader(open(carpeta / "frames.csv"))]
+    opciones = vision.FaceLandmarkerOptions(
+        base_options=mp_python.BaseOptions(model_asset_path=str(MODELO)), running_mode=vision.RunningMode.VIDEO, num_faces=1)
+    video = cv2.VideoCapture(str(carpeta / "video.mp4"))
+    ts, pts = [], []
+    with vision.FaceLandmarker.create_from_options(opciones) as detector:
+        i = 0
+        while True:
+            ok, frame = video.read()
+            if not ok or i >= len(tiempos):
+                break
+            h, w = frame.shape[:2]
+            img = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+            r = detector.detect_for_video(img, int(tiempos[i] * 1000))
+            if r.face_landmarks:
+                ts.append(tiempos[i])
+                pts.append([(l.x * w, l.y * h, l.z * w) for l in r.face_landmarks[0][:468]])
+            i += 1
+    salida = carpeta / "puntos.npz"
+    np.savez_compressed(salida, t=np.array(ts), puntos=np.array(pts, dtype=np.float32))
+    print(f"{salida} · {len(ts)}/{i} frames with a face")
+    return salida
+
+
 if __name__ == "__main__":
-    extraer(Path(sys.argv[1]))
+    if sys.argv[1] == "--puntos":
+        for c in sys.argv[2:]:
+            extraer_puntos(Path(c))
+    else:
+        extraer(Path(sys.argv[1]))
