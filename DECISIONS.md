@@ -162,7 +162,7 @@
 - **Conclusion:** the bursts explained the proposer's "misses", but not the classifier's weakness. The bottleneck is telling tic episodes apart from normal expressions (smiling, raising the brows) with ~35 real examples. Simulated tics still don't help.
 
 ## 2026-12-03: Outreach to researchers + movement-shape features (in progress)
-- **No public pretrained tic model exists** (patient-privacy restrictions on the datasets). The user decided to write to the groups behind the key papers: Lübeck (Brügge, DFKI: nele.bruegge@dfki.de; Münchau, ISMS: alexander.muenchau@uni-luebeck.de) and Bar-Ilan (Bar-Gad: izhar.bar-gad@biu.ac.il). The drafts offer anonymised numeric data, never video; the user decides whether to keep that offer and sends them.
+- **No public pretrained tic model exists** (patient-privacy restrictions on the datasets). The user decided to write to the groups behind the key papers: Lübeck (Brügge, DFKI; Münchau, ISMS) and Bar-Ilan (Bar-Gad). The drafts offer anonymised numeric data, never video; the user decides whether to keep that offer and sends them.
 - **Improvement 1, movement-shape features** (`forma()` in `modelo.py`): for 10 key signals from the mapping (mouthSmile, browOuterUp, browInnerUp, mouthUpperUp, browDown, mouthPressLeft), over the 5-s rolling median: peak · duration above half the peak · time to peak · what's left 1 s after the peak; plus L/R symmetry per pair and jaw activity. Hypothesis: a tic is brief and returns, a smile lasts. Compared against the old window features and both combined.
 - The story of the project, for publishing it, lives in `JOURNEY.md`.
 

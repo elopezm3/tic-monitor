@@ -1,6 +1,6 @@
 # tic-monitor
 
-A personal app to measure my facial and neck tics with the Mac's camera, see how they change over time, and understand what triggers them. Inspired by CBIT (Comprehensive Behavioral Intervention for Tics), the first-line behavioural therapy.
+I've had facial and neck tics all my life. This is a personal app to measure them with the Mac's camera, see how they change over time, and understand what triggers them. Inspired by CBIT (Comprehensive Behavioral Intervention for Tics), the first-line behavioural therapy.
 
 **It does not replace a professional.** The goal is to give objective data to me and to a therapist.
 
@@ -16,6 +16,10 @@ A personal app to measure my facial and neck tics with the Mac's camera, see how
 4. Extract the numbers (blendshapes + head pose): `.venv/bin/python extraer.py data/sesiones/<session>`
 5. Personal model with leave-one-session-out evaluation: `.venv/bin/python modelo.py`
 6. Assisted labelling (the machine proposes, you confirm): `.venv/bin/python revisar.py data/sesiones/<session>`
+
+## Status (Dec 2026)
+- Manual counts and the evolution dashboard (`dashboard.py`) work, and show my tic rate going down.
+- The automatic detector is not there yet: the best model finds about 40% of tic episodes, with too many false alarms. Every experiment and number is in `DECISIONS.md`; the story is in `JOURNEY.md`.
 
 ## Next phases
 - **Phase 2, understand:** evolution dashboard + context (sleep, stress, caffeine, meetings), i.e. CBIT's functional analysis.
